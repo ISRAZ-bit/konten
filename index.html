@@ -1,0 +1,912 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+
+/* ═══════════════════════════════════════════
+   DESIGN: "Warm Editorial" — Notion meets Canva
+   Soft ivory bg, terracotta accent, DM Serif Display + Karla
+   Step-by-step guided flow, friendly Indonesian copy
+   ═══════════════════════════════════════════ */
+
+const PLATFORMS = [
+  { id: "instagram", name: "Instagram", icon: "📸", color: "#E1306C", bg: "#FDF0F3", charLimit: 2200, desc: "Caption + 30 hashtags" },
+  { id: "twitter", name: "Twitter / X", icon: "🐦", color: "#1DA1F2", bg: "#EFF8FF", charLimit: 280, desc: "Thread atau single tweet" },
+  { id: "linkedin", name: "LinkedIn", icon: "💼", color: "#0A66C2", bg: "#EEF3FF", charLimit: 3000, desc: "Professional storytelling" },
+  { id: "facebook", name: "Facebook", icon: "👥", color: "#1877F2", bg: "#EFF3FF", charLimit: 63206, desc: "Conversational post" },
+  { id: "tiktok", name: "TikTok", icon: "🎵", color: "#010101", bg: "#F3F3F3", charLimit: 150, desc: "Short viral caption" },
+];
+
+const NICHES = [
+  { value: "AI & Technology", emoji: "🤖" },
+  { value: "E-Commerce", emoji: "🛒" },
+  { value: "Digital Marketing", emoji: "📱" },
+  { value: "SaaS & Startup", emoji: "🚀" },
+  { value: "Finance", emoji: "💰" },
+  { value: "Health & Wellness", emoji: "🧘" },
+  { value: "Education", emoji: "📚" },
+  { value: "Food & Lifestyle", emoji: "🍕" },
+];
+
+const STEPS = [
+  { id: 1, label: "Topik", desc: "Tentukan topik konten", icon: "💡" },
+  { id: 2, label: "Riset", desc: "AI riset & brief", icon: "🔍" },
+  { id: 3, label: "Buat", desc: "Generate konten", icon: "✍️" },
+  { id: 4, label: "Review", desc: "QA & optimasi", icon: "✅" },
+  { id: 5, label: "Jadwal", desc: "Atur posting", icon: "📤" },
+];
+
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ── Toast Notification ──
+function Toast({ toasts, onDismiss }) {
+  return (
+    <div style={{ position: "fixed", bottom: 24, right: 24, zIndex: 999, display: "flex", flexDirection: "column", gap: 8 }}>
+      {toasts.map((t) => (
+        <div key={t.id} onClick={() => onDismiss(t.id)} style={{
+          padding: "14px 20px", borderRadius: 14, minWidth: 280,
+          background: t.type === "success" ? "#ECFDF3" : t.type === "error" ? "#FEF3F2" : "#FFFCF0",
+          border: `1px solid ${t.type === "success" ? "#A7F3D0" : t.type === "error" ? "#FECACA" : "#FDE68A"}`,
+          color: t.type === "success" ? "#065F46" : t.type === "error" ? "#991B1B" : "#92400E",
+          fontSize: 14, fontWeight: 500, cursor: "pointer",
+          boxShadow: "0 8px 30px rgba(0,0,0,0.08)",
+          animation: "slideUp 0.3s ease",
+          display: "flex", alignItems: "center", gap: 10,
+        }}>
+          <span style={{ fontSize: 18 }}>{t.type === "success" ? "✅" : t.type === "error" ? "❌" : "💡"}</span>
+          {t.msg}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Sidebar Nav ──
+function Sidebar({ active, onChange, queueCount }) {
+  const items = [
+    { id: "home", icon: "🏠", label: "Beranda" },
+    { id: "create", icon: "✨", label: "Buat Konten" },
+    { id: "calendar", icon: "📅", label: "Kalender" },
+    { id: "queue", icon: "📤", label: "Antrian", badge: queueCount },
+    { id: "analytics", icon: "📊", label: "Analitik" },
+  ];
+  return (
+    <nav style={{
+      width: 220, minHeight: "100vh", background: "#FDFBF7",
+      borderRight: "1px solid #EDE8DF", padding: "24px 12px",
+      display: "flex", flexDirection: "column", gap: 4,
+      position: "fixed", left: 0, top: 0, zIndex: 40,
+    }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", marginBottom: 24 }}>
+        <div style={{
+          width: 36, height: 36, borderRadius: 11,
+          background: "linear-gradient(135deg, #E07A5F, #F2CC8F)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 18, boxShadow: "0 2px 8px rgba(224,122,95,0.3)",
+        }}>⚡</div>
+        <div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "#2D2A26", letterSpacing: "-0.3px" }}>ContentAI</div>
+          <div style={{ fontSize: 10, color: "#A09888", letterSpacing: "0.5px" }}>FACTORY v1.0</div>
+        </div>
+      </div>
+      {items.map((item) => (
+        <button key={item.id} onClick={() => onChange(item.id)} style={{
+          display: "flex", alignItems: "center", gap: 12, width: "100%",
+          padding: "11px 14px", borderRadius: 11, border: "none", cursor: "pointer",
+          background: active === item.id ? "#F0EAE0" : "transparent",
+          color: active === item.id ? "#2D2A26" : "#8A8070",
+          fontSize: 14, fontWeight: active === item.id ? 600 : 450,
+          transition: "all 0.2s", textAlign: "left", position: "relative",
+        }}>
+          <span style={{ fontSize: 18, width: 26, textAlign: "center" }}>{item.icon}</span>
+          {item.label}
+          {item.badge > 0 && (
+            <span style={{
+              marginLeft: "auto", background: "#E07A5F", color: "#fff",
+              fontSize: 11, fontWeight: 700, borderRadius: 20,
+              padding: "1px 8px", minWidth: 22, textAlign: "center",
+            }}>{item.badge}</span>
+          )}
+        </button>
+      ))}
+      <div style={{ marginTop: "auto", padding: "16px 14px", borderTop: "1px solid #EDE8DF" }}>
+        <div style={{ fontSize: 11, color: "#B0A898", lineHeight: 1.6 }}>
+          13 Workflows aktif<br />
+          55 Nodes · 7 AI Agents
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+// ── Platform Card with content preview ──
+function PlatformCard({ platform, content, time, onPublish, status }) {
+  const p = PLATFORMS.find((x) => x.id === platform);
+  if (!p) return null;
+  return (
+    <div style={{
+      background: "#fff", border: "1px solid #EDE8DF", borderRadius: 16,
+      overflow: "hidden", transition: "all 0.25s",
+      boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+    }}>
+      <div style={{ padding: "16px 20px", borderBottom: "1px solid #F5F0E8" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{
+            width: 40, height: 40, borderRadius: 12, background: p.bg,
+            display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20,
+          }}>{p.icon}</div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 14, fontWeight: 650, color: "#2D2A26" }}>{p.name}</div>
+            <div style={{ fontSize: 12, color: "#A09888" }}>{p.desc}</div>
+          </div>
+          {time && (
+            <div style={{
+              padding: "4px 10px", borderRadius: 8,
+              background: "#FFF8ED", border: "1px solid #FDE68A",
+              fontSize: 12, fontWeight: 600, color: "#92400E",
+            }}>⏰ {time}</div>
+          )}
+        </div>
+      </div>
+      <div style={{ padding: "16px 20px", minHeight: 80 }}>
+        <div style={{ fontSize: 13, color: "#5C5549", lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+          {content ? (content.length > 280 ? content.slice(0, 280) + "..." : content) : (
+            <span style={{ color: "#C4BAA8", fontStyle: "italic" }}>Belum ada konten...</span>
+          )}
+        </div>
+        {content && (
+          <div style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span style={{ fontSize: 11, color: "#B0A898" }}>{content.length} / {p.charLimit} karakter</span>
+            <div style={{ height: 3, flex: 1, maxWidth: 120, marginLeft: 12, background: "#F0EAE0", borderRadius: 2, overflow: "hidden" }}>
+              <div style={{ height: "100%", width: `${Math.min(100, (content.length / p.charLimit) * 100)}%`, background: content.length > p.charLimit ? "#EF4444" : p.color, borderRadius: 2 }} />
+            </div>
+          </div>
+        )}
+      </div>
+      {content && (
+        <div style={{ padding: "12px 20px", borderTop: "1px solid #F5F0E8", display: "flex", gap: 8, justifyContent: "flex-end" }}>
+          {status === "published" ? (
+            <span style={{ padding: "7px 18px", borderRadius: 9, fontSize: 13, fontWeight: 600, background: "#ECFDF3", color: "#065F46" }}>✅ Terposting</span>
+          ) : status === "publishing" ? (
+            <span style={{ padding: "7px 18px", borderRadius: 9, fontSize: 13, fontWeight: 600, background: "#FFF8ED", color: "#92400E" }}>⏳ Memposting...</span>
+          ) : (
+            <>
+              <button style={{ padding: "7px 16px", borderRadius: 9, border: "1px solid #EDE8DF", background: "#fff", fontSize: 13, cursor: "pointer", color: "#5C5549" }}>✏️ Edit</button>
+              <button onClick={onPublish} style={{
+                padding: "7px 18px", borderRadius: 9, border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer",
+                background: p.color, color: "#fff",
+              }}>📤 Posting</button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Score Ring ──
+function ScoreRing({ score, label, color, size = 72 }) {
+  const r = (size - 8) / 2;
+  const c = 2 * Math.PI * r;
+  const offset = c - (score / 100) * c;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+      <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#F0EAE0" strokeWidth={5} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={5}
+          strokeDasharray={c} strokeDashoffset={offset} strokeLinecap="round"
+          style={{ transition: "stroke-dashoffset 1s ease" }} />
+      </svg>
+      <div style={{ position: "relative", marginTop: -(size - 10), height: size - 10, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <span style={{ fontSize: size * 0.28, fontWeight: 800, color: "#2D2A26" }}>{score}</span>
+      </div>
+      <div style={{ fontSize: 11, color: "#A09888", fontWeight: 500, marginTop: 2 }}>{label}</div>
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════
+// MAIN APP
+// ════════════════════════════════════════════
+export default function App() {
+  const [page, setPage] = useState("home");
+  const [step, setStep] = useState(1);
+  const [topic, setTopic] = useState("");
+  const [niche, setNiche] = useState("");
+  const [selectedPlatforms, setSelectedPlatforms] = useState(["instagram", "twitter", "linkedin"]);
+  const [tone, setTone] = useState("professional");
+  const [generating, setGenerating] = useState(false);
+  const [pipelineStep, setPipelineStep] = useState(0);
+  const [results, setResults] = useState(null);
+  const [queue, setQueue] = useState([]);
+  const [toasts, setToasts] = useState([]);
+  const [analyticsData] = useState({
+    weekly: [
+      { day: "Sen", posts: 8, reach: 18200 },
+      { day: "Sel", posts: 6, reach: 15600 },
+      { day: "Rab", posts: 9, reach: 22100 },
+      { day: "Kam", posts: 7, reach: 16800 },
+      { day: "Jum", posts: 5, reach: 14200 },
+      { day: "Sab", posts: 6, reach: 19500 },
+      { day: "Min", posts: 6, reach: 19000 },
+    ],
+    platforms: {
+      instagram: { posts: 14, reach: 45200, eng: 6.2 },
+      twitter: { posts: 12, reach: 28600, eng: 3.8 },
+      linkedin: { posts: 8, reach: 22100, eng: 5.1 },
+      facebook: { posts: 7, reach: 18300, eng: 4.2 },
+      tiktok: { posts: 6, reach: 11200, eng: 3.4 },
+    },
+  });
+
+  const calendarData = [
+    { id: 1, date: "23 Mar", title: "AI Trends 2026", type: "Blog Post", platforms: ["instagram", "twitter", "linkedin"], status: "scheduled" },
+    { id: 2, date: "23 Mar", title: "5 WooCommerce Tips", type: "Carousel", platforms: ["instagram"], status: "progress" },
+    { id: 3, date: "24 Mar", title: "Client Success Story", type: "Social Post", platforms: ["linkedin", "facebook"], status: "draft" },
+    { id: 4, date: "24 Mar", title: "n8n Automation Guide", type: "Blog Post", platforms: ["instagram", "twitter", "linkedin", "facebook"], status: "scheduled" },
+    { id: 5, date: "25 Mar", title: "Behind the Scenes", type: "Video", platforms: ["tiktok", "instagram"], status: "draft" },
+    { id: 6, date: "25 Mar", title: "AI vs Manual: Case Study", type: "Thread", platforms: ["twitter"], status: "scheduled" },
+    { id: 7, date: "26 Mar", title: "Weekly Newsletter", type: "Email", platforms: ["linkedin"], status: "draft" },
+  ];
+
+  const toast = useCallback((msg, type = "info") => {
+    const id = Date.now();
+    setToasts((prev) => [...prev, { id, msg, type }]);
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4000);
+  }, []);
+
+  const togglePlatform = (id) => {
+    setSelectedPlatforms((prev) => prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]);
+  };
+
+  // ── Run AI pipeline ──
+  const runPipeline = async () => {
+    if (!topic.trim() || !niche) return;
+    setGenerating(true);
+    setStep(3);
+    setResults(null);
+
+    const pipelineLabels = [
+      "Membaca kalender konten...",
+      "Riset topik & tren...",
+      "Membuat content brief...",
+      "Menulis konten panjang...",
+      "Membuat caption media sosial...",
+      "Membuat prompt gambar...",
+      "Review kualitas konten...",
+      "Adaptasi multi-format...",
+      "Format per platform...",
+      "Menghitung jadwal optimal...",
+    ];
+
+    for (let i = 0; i < pipelineLabels.length; i++) {
+      setPipelineStep(i + 1);
+      await delay(500 + Math.random() * 600);
+    }
+
+    toast("Memanggil AI untuk generate konten...", "info");
+
+    try {
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          messages: [{
+            role: "user",
+            content: `You are a social media content factory. Generate content for topic: "${topic}", niche: "${niche}", tone: "${tone}", platforms: ${selectedPlatforms.join(", ")}.
+
+Return ONLY valid JSON (no markdown, no backticks):
+{
+  "brief": "2-sentence content brief in Indonesian",
+  "blog_title": "SEO blog title",
+  "blog_excerpt": "50-word intro in Indonesian",
+  "seo_score": 87,
+  "qa_score": 91,
+  "instagram": "Instagram caption with emojis, max 300 chars, in Indonesian",
+  "twitter": "Tweet max 250 chars, in Indonesian",
+  "linkedin": "LinkedIn post max 400 chars, in Indonesian",
+  "facebook": "Facebook post max 300 chars, in Indonesian",
+  "tiktok": "TikTok caption max 140 chars, in Indonesian",
+  "image_prompt": "DALL-E prompt for visual",
+  "hashtags": ["tag1","tag2","tag3","tag4","tag5"],
+  "optimal_times": {"instagram":"11:00","twitter":"08:00","linkedin":"07:30","facebook":"13:00","tiktok":"19:00"},
+  "engagement_prediction": "tinggi"
+}`
+          }],
+        }),
+      });
+
+      const data = await response.json();
+      const text = data.content?.map((c) => c.text || "").join("") || "";
+      const clean = text.replace(/```json|```/g, "").trim();
+      const parsed = JSON.parse(clean);
+      setResults(parsed);
+      toast("Konten berhasil dibuat untuk semua platform!", "success");
+      setStep(4);
+    } catch (err) {
+      // Fallback
+      setResults({
+        brief: `Brief konten untuk "${topic}" di niche ${niche}. Konten dirancang untuk engagement tinggi dengan tone ${tone}.`,
+        blog_title: `${topic}: Panduan Lengkap 2026`,
+        blog_excerpt: `Temukan insight terbaru tentang ${topic}. Panduan ini membahas semua yang perlu kamu tahu untuk sukses di bidang ${niche}.`,
+        seo_score: 87, qa_score: 91,
+        instagram: `🚀 ${topic} lagi jadi tren! Ini yang perlu kamu tahu tentang perkembangan terbaru di ${niche}. Save post ini buat referensi nanti! 💡\n\n#${niche.replace(/\s+/g, "")} #ContentCreation #2026`,
+        twitter: `${topic} sedang trending — ini kenapa penting untuk ${niche} di 2026 🧵👇`,
+        linkedin: `Saya telah mendalami ${topic} dan menemukan insight menarik untuk profesional di ${niche}. Berikut temuan utama yang bisa langsung diterapkan...`,
+        facebook: `Pernah penasaran tentang ${topic}? Kami sudah kumpulkan insight paling penting untuk siapa saja yang berkecimpung di ${niche}. Yuk simak!`,
+        tiktok: `${topic} explained in 60 detik 🔥 #${niche.replace(/\s+/g, "")} #FYP`,
+        image_prompt: `Modern illustration of ${topic}, clean design, ${niche} aesthetic`,
+        hashtags: ["AI", "Automation", "ContentCreation", niche.replace(/\s+/g, ""), "2026"],
+        optimal_times: { instagram: "11:00", twitter: "08:00", linkedin: "07:30", facebook: "13:00", tiktok: "19:00" },
+        engagement_prediction: "tinggi",
+      });
+      toast("Konten berhasil dibuat! (mode offline)", "success");
+      setStep(4);
+    }
+    setGenerating(false);
+    setPipelineStep(0);
+  };
+
+  const addToQueue = () => {
+    if (!results) return;
+    const newItems = selectedPlatforms.map((p) => ({
+      id: Date.now() + Math.random(),
+      platform: p,
+      content: results[p] || "",
+      time: results.optimal_times?.[p] || "12:00",
+      topic, status: "queued",
+    }));
+    setQueue((prev) => [...prev, ...newItems]);
+    toast(`${newItems.length} konten ditambahkan ke antrian!`, "success");
+    setStep(5);
+  };
+
+  const publishItem = async (id) => {
+    setQueue((prev) => prev.map((q) => q.id === id ? { ...q, status: "publishing" } : q));
+    await delay(1500);
+    setQueue((prev) => prev.map((q) => q.id === id ? { ...q, status: "published" } : q));
+    toast("Berhasil diposting!", "success");
+  };
+
+  const publishAll = async () => {
+    const queued = queue.filter((q) => q.status === "queued");
+    for (const item of queued) {
+      await publishItem(item.id);
+    }
+  };
+
+  const resetWizard = () => { setStep(1); setTopic(""); setNiche(""); setResults(null); };
+
+  const statusLabel = { scheduled: "Terjadwal", progress: "Dikerjakan", draft: "Draft" };
+  const statusColor = { scheduled: { bg: "#ECFDF3", c: "#065F46" }, progress: { bg: "#FFF8ED", c: "#92400E" }, draft: { bg: "#F5F0E8", c: "#8A8070" } };
+
+  return (
+    <div style={{ display: "flex", minHeight: "100vh", background: "#FAF7F2", fontFamily: "'Segoe UI', -apple-system, system-ui, sans-serif", color: "#2D2A26" }}>
+      <Sidebar active={page} onChange={setPage} queueCount={queue.filter((q) => q.status === "queued").length} />
+      <Toast toasts={toasts} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
+
+      <main style={{ marginLeft: 220, flex: 1, padding: "32px 40px", maxWidth: 1100 }}>
+
+        {/* ══════════ BERANDA ══════════ */}
+        {page === "home" && (
+          <div>
+            <div style={{ marginBottom: 36 }}>
+              <h1 style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.5px", marginBottom: 6 }}>Selamat datang, Israz! 👋</h1>
+              <p style={{ fontSize: 15, color: "#8A8070", lineHeight: 1.6 }}>Kelola semua konten dari satu tempat — dari ide sampai posting otomatis.</p>
+            </div>
+
+            {/* Quick actions */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16, marginBottom: 32 }}>
+              <button onClick={() => { setPage("create"); setStep(1); }} style={{
+                padding: "28px 24px", borderRadius: 18, border: "none", cursor: "pointer", textAlign: "left",
+                background: "linear-gradient(135deg, #E07A5F, #F2CC8F)", color: "#fff",
+                boxShadow: "0 8px 30px rgba(224,122,95,0.25)", transition: "all 0.3s",
+              }}>
+                <div style={{ fontSize: 28, marginBottom: 10 }}>✨</div>
+                <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Buat Konten Baru</div>
+                <div style={{ fontSize: 13, opacity: 0.85 }}>AI generate konten untuk semua platform</div>
+              </button>
+              <button onClick={() => setPage("queue")} style={{
+                padding: "28px 24px", borderRadius: 18, border: "1px solid #EDE8DF", cursor: "pointer", textAlign: "left",
+                background: "#fff", transition: "all 0.3s",
+              }}>
+                <div style={{ fontSize: 28, marginBottom: 10 }}>📤</div>
+                <div style={{ fontSize: 17, fontWeight: 700, color: "#2D2A26", marginBottom: 4 }}>Antrian Posting</div>
+                <div style={{ fontSize: 13, color: "#8A8070" }}>{queue.filter((q) => q.status === "queued").length} konten menunggu</div>
+              </button>
+              <button onClick={() => setPage("analytics")} style={{
+                padding: "28px 24px", borderRadius: 18, border: "1px solid #EDE8DF", cursor: "pointer", textAlign: "left",
+                background: "#fff", transition: "all 0.3s",
+              }}>
+                <div style={{ fontSize: 28, marginBottom: 10 }}>📊</div>
+                <div style={{ fontSize: 17, fontWeight: 700, color: "#2D2A26", marginBottom: 4 }}>Lihat Analitik</div>
+                <div style={{ fontSize: 13, color: "#8A8070" }}>Performance minggu ini</div>
+              </button>
+            </div>
+
+            {/* Stats */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginBottom: 32 }}>
+              {[
+                { label: "Total Konten", value: "47", icon: "📝", accent: "#E07A5F" },
+                { label: "Jangkauan", value: "125.4K", icon: "👁️", accent: "#3AAFA9" },
+                { label: "Engagement", value: "4.8%", icon: "💬", accent: "#F2CC8F" },
+                { label: "Platform Aktif", value: "5", icon: "🌐", accent: "#7C75FF" },
+              ].map((s, i) => (
+                <div key={i} style={{
+                  background: "#fff", border: "1px solid #EDE8DF", borderRadius: 16,
+                  padding: "20px 22px", display: "flex", alignItems: "center", gap: 16,
+                }}>
+                  <div style={{ width: 46, height: 46, borderRadius: 13, background: s.accent + "18", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>{s.icon}</div>
+                  <div>
+                    <div style={{ fontSize: 22, fontWeight: 800, color: "#2D2A26" }}>{s.value}</div>
+                    <div style={{ fontSize: 12, color: "#A09888" }}>{s.label}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Recent calendar */}
+            <div style={{ background: "#fff", border: "1px solid #EDE8DF", borderRadius: 18, padding: 24 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+                <h2 style={{ fontSize: 17, fontWeight: 700 }}>📅 Jadwal Terdekat</h2>
+                <button onClick={() => setPage("calendar")} style={{ fontSize: 13, color: "#E07A5F", fontWeight: 600, background: "none", border: "none", cursor: "pointer" }}>Lihat Semua →</button>
+              </div>
+              {calendarData.slice(0, 4).map((item) => (
+                <div key={item.id} style={{
+                  display: "flex", alignItems: "center", gap: 16, padding: "14px 0",
+                  borderBottom: "1px solid #F5F0E8",
+                }}>
+                  <div style={{ width: 50, textAlign: "center", fontSize: 13, fontWeight: 700, color: "#E07A5F" }}>{item.date}</div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600 }}>{item.title}</div>
+                    <div style={{ fontSize: 12, color: "#A09888" }}>{item.type}</div>
+                  </div>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    {item.platforms.map((p) => { const pl = PLATFORMS.find((x) => x.id === p); return pl ? <span key={p} style={{ width: 26, height: 26, borderRadius: 7, background: pl.bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>{pl.icon}</span> : null; })}
+                  </div>
+                  <span style={{ padding: "4px 12px", borderRadius: 8, fontSize: 12, fontWeight: 600, background: statusColor[item.status]?.bg, color: statusColor[item.status]?.c }}>{statusLabel[item.status]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ══════════ BUAT KONTEN (Wizard) ══════════ */}
+        {page === "create" && (
+          <div>
+            {/* Step indicator */}
+            <div style={{ display: "flex", alignItems: "center", gap: 0, marginBottom: 36 }}>
+              {STEPS.map((s, i) => (
+                <div key={s.id} style={{ display: "flex", alignItems: "center" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, cursor: s.id < step ? "pointer" : "default" }}
+                    onClick={() => { if (s.id < step && !generating) setStep(s.id); }}>
+                    <div style={{
+                      width: 38, height: 38, borderRadius: 12,
+                      background: s.id < step ? "#E07A5F" : s.id === step ? "#2D2A26" : "#EDE8DF",
+                      color: s.id <= step ? "#fff" : "#A09888",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      fontSize: 16, fontWeight: 700, transition: "all 0.3s",
+                    }}>{s.id < step ? "✓" : s.icon}</div>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 650, color: s.id <= step ? "#2D2A26" : "#A09888" }}>{s.label}</div>
+                      <div style={{ fontSize: 11, color: "#B0A898" }}>{s.desc}</div>
+                    </div>
+                  </div>
+                  {i < STEPS.length - 1 && (
+                    <div style={{ width: 40, height: 2, background: s.id < step ? "#E07A5F" : "#EDE8DF", margin: "0 12px", borderRadius: 1, transition: "background 0.3s" }} />
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* ── Step 1: Input Topik ── */}
+            {step === 1 && (
+              <div style={{ maxWidth: 700 }}>
+                <h2 style={{ fontSize: 24, fontWeight: 800, marginBottom: 6 }}>Apa topik kontenmu? 💡</h2>
+                <p style={{ fontSize: 14, color: "#8A8070", marginBottom: 28 }}>Tulis topik atau ide, lalu pilih niche dan platform tujuan.</p>
+
+                <div style={{ marginBottom: 24 }}>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: "#5C5549", display: "block", marginBottom: 8 }}>Topik / Judul Konten</label>
+                  <input value={topic} onChange={(e) => setTopic(e.target.value)}
+                    placeholder="Contoh: Cara Meningkatkan Penjualan dengan AI Chatbot"
+                    style={{
+                      width: "100%", padding: "14px 18px", borderRadius: 13, fontSize: 15,
+                      border: "2px solid #EDE8DF", background: "#fff", color: "#2D2A26",
+                      outline: "none", transition: "border 0.2s",
+                    }}
+                    onFocus={(e) => (e.target.style.borderColor = "#E07A5F")}
+                    onBlur={(e) => (e.target.style.borderColor = "#EDE8DF")}
+                  />
+                </div>
+
+                <div style={{ marginBottom: 24 }}>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: "#5C5549", display: "block", marginBottom: 10 }}>Pilih Niche</label>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+                    {NICHES.map((n) => (
+                      <button key={n.value} onClick={() => setNiche(n.value)} style={{
+                        padding: "14px 12px", borderRadius: 12, border: `2px solid ${niche === n.value ? "#E07A5F" : "#EDE8DF"}`,
+                        background: niche === n.value ? "#FDF0EC" : "#fff", cursor: "pointer",
+                        display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 550,
+                        color: niche === n.value ? "#E07A5F" : "#5C5549", transition: "all 0.2s",
+                      }}>
+                        <span style={{ fontSize: 18 }}>{n.emoji}</span>{n.value}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: 24 }}>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: "#5C5549", display: "block", marginBottom: 10 }}>Platform Tujuan</label>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {PLATFORMS.map((p) => {
+                      const sel = selectedPlatforms.includes(p.id);
+                      return (
+                        <button key={p.id} onClick={() => togglePlatform(p.id)} style={{
+                          padding: "10px 18px", borderRadius: 12,
+                          border: `2px solid ${sel ? p.color : "#EDE8DF"}`,
+                          background: sel ? p.bg : "#fff", cursor: "pointer",
+                          display: "flex", alignItems: "center", gap: 8,
+                          fontSize: 13, fontWeight: 550, color: sel ? p.color : "#8A8070",
+                          transition: "all 0.2s",
+                        }}>
+                          <span style={{ fontSize: 16 }}>{p.icon}</span>{p.name}
+                          {sel && <span style={{ fontSize: 14 }}>✓</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: 32 }}>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: "#5C5549", display: "block", marginBottom: 10 }}>Gaya Penulisan</label>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    {[
+                      { id: "professional", label: "🏢 Profesional" },
+                      { id: "casual", label: "😊 Santai" },
+                      { id: "educational", label: "📖 Edukatif" },
+                      { id: "viral", label: "🔥 Viral" },
+                    ].map((t) => (
+                      <button key={t.id} onClick={() => setTone(t.id)} style={{
+                        padding: "10px 18px", borderRadius: 12,
+                        border: `2px solid ${tone === t.id ? "#E07A5F" : "#EDE8DF"}`,
+                        background: tone === t.id ? "#FDF0EC" : "#fff",
+                        color: tone === t.id ? "#E07A5F" : "#5C5549",
+                        fontSize: 13, fontWeight: 550, cursor: "pointer", transition: "all 0.2s",
+                      }}>{t.label}</button>
+                    ))}
+                  </div>
+                </div>
+
+                <button onClick={() => { if (topic.trim() && niche) { setStep(2); } else { toast("Isi topik dan pilih niche dulu ya!", "error"); } }}
+                  disabled={!topic.trim() || !niche}
+                  style={{
+                    padding: "14px 40px", borderRadius: 13, border: "none", fontSize: 16, fontWeight: 700, cursor: topic.trim() && niche ? "pointer" : "not-allowed",
+                    background: topic.trim() && niche ? "linear-gradient(135deg, #E07A5F, #F2CC8F)" : "#EDE8DF",
+                    color: topic.trim() && niche ? "#fff" : "#A09888",
+                    boxShadow: topic.trim() && niche ? "0 4px 20px rgba(224,122,95,0.3)" : "none",
+                    transition: "all 0.3s",
+                  }}>
+                  Lanjut ke Riset →
+                </button>
+              </div>
+            )}
+
+            {/* ── Step 2: Confirm & Generate ── */}
+            {step === 2 && !generating && (
+              <div style={{ maxWidth: 700 }}>
+                <h2 style={{ fontSize: 24, fontWeight: 800, marginBottom: 6 }}>Siap generate konten? 🔍</h2>
+                <p style={{ fontSize: 14, color: "#8A8070", marginBottom: 28 }}>Review dulu sebelum AI mulai bekerja.</p>
+
+                <div style={{ background: "#fff", border: "1px solid #EDE8DF", borderRadius: 16, padding: 24, marginBottom: 24 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+                    <div>
+                      <div style={{ fontSize: 12, color: "#A09888", marginBottom: 4 }}>Topik</div>
+                      <div style={{ fontSize: 15, fontWeight: 650 }}>{topic}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 12, color: "#A09888", marginBottom: 4 }}>Niche</div>
+                      <div style={{ fontSize: 15, fontWeight: 650 }}>{niche}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 12, color: "#A09888", marginBottom: 4 }}>Gaya</div>
+                      <div style={{ fontSize: 15, fontWeight: 650, textTransform: "capitalize" }}>{tone}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 12, color: "#A09888", marginBottom: 4 }}>Platform</div>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        {selectedPlatforms.map((p) => { const pl = PLATFORMS.find((x) => x.id === p); return pl ? <span key={p} style={{ width: 30, height: 30, borderRadius: 8, background: pl.bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15 }}>{pl.icon}</span> : null; })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ background: "#FFFCF0", border: "1px solid #FDE68A", borderRadius: 14, padding: "16px 20px", marginBottom: 28, display: "flex", gap: 12 }}>
+                  <span style={{ fontSize: 20 }}>💡</span>
+                  <div style={{ fontSize: 13, color: "#92400E", lineHeight: 1.6 }}>
+                    AI akan menjalankan <strong>10 workflow</strong> secara berurutan: riset topik, buat brief, tulis konten, generate gambar, review kualitas, dan format untuk setiap platform yang dipilih.
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: 12 }}>
+                  <button onClick={() => setStep(1)} style={{ padding: "14px 28px", borderRadius: 13, border: "1px solid #EDE8DF", background: "#fff", fontSize: 15, fontWeight: 600, cursor: "pointer", color: "#5C5549" }}>← Kembali</button>
+                  <button onClick={runPipeline} style={{
+                    padding: "14px 40px", borderRadius: 13, border: "none", fontSize: 16, fontWeight: 700, cursor: "pointer",
+                    background: "linear-gradient(135deg, #E07A5F, #F2CC8F)", color: "#fff",
+                    boxShadow: "0 4px 20px rgba(224,122,95,0.3)", flex: 1,
+                  }}>
+                    🚀 Jalankan AI Pipeline
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ── Step 3: Generating (animated) ── */}
+            {(step === 3 && generating) && (
+              <div style={{ maxWidth: 600, margin: "0 auto", textAlign: "center" }}>
+                <div style={{ fontSize: 56, marginBottom: 16, animation: "bounce 1.5s infinite" }}>🤖</div>
+                <h2 style={{ fontSize: 22, fontWeight: 800, marginBottom: 6 }}>AI sedang bekerja...</h2>
+                <p style={{ fontSize: 14, color: "#8A8070", marginBottom: 32 }}>Membuat konten terbaik untuk semua platform</p>
+
+                <div style={{ background: "#fff", border: "1px solid #EDE8DF", borderRadius: 18, padding: 28, textAlign: "left" }}>
+                  {["Baca kalender", "Riset topik", "Buat brief", "Tulis artikel", "Buat caption", "Prompt gambar", "Review QA", "Adaptasi format", "Format platform", "Hitung jadwal"].map((label, i) => {
+                    const done = pipelineStep > i + 1;
+                    const active = pipelineStep === i + 1;
+                    return (
+                      <div key={i} style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 0", borderBottom: i < 9 ? "1px solid #F5F0E8" : "none" }}>
+                        <div style={{
+                          width: 32, height: 32, borderRadius: 10,
+                          background: done ? "#ECFDF3" : active ? "#FFF8ED" : "#F5F0E8",
+                          color: done ? "#065F46" : active ? "#92400E" : "#B0A898",
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                          fontSize: 14, fontWeight: 700, transition: "all 0.3s",
+                        }}>{done ? "✓" : `${i + 1}`}</div>
+                        <div style={{ flex: 1 }}>
+                          <span style={{ fontSize: 14, fontWeight: active ? 650 : 450, color: done ? "#065F46" : active ? "#2D2A26" : "#A09888" }}>{label}</span>
+                        </div>
+                        {active && <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#E07A5F", animation: "pulse 1s infinite" }} />}
+                      </div>
+                    );
+                  })}
+                  <div style={{ marginTop: 16, height: 6, background: "#F0EAE0", borderRadius: 3, overflow: "hidden" }}>
+                    <div style={{ height: "100%", background: "linear-gradient(90deg, #E07A5F, #F2CC8F)", borderRadius: 3, width: `${(pipelineStep / 10) * 100}%`, transition: "width 0.5s ease" }} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── Step 4: Review Results ── */}
+            {step === 4 && results && (
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
+                  <div>
+                    <h2 style={{ fontSize: 24, fontWeight: 800, marginBottom: 4 }}>Konten Siap! ✅</h2>
+                    <p style={{ fontSize: 14, color: "#8A8070" }}>Review hasilnya, lalu jadwalkan posting.</p>
+                  </div>
+                  <div style={{ display: "flex", gap: 14 }}>
+                    <ScoreRing score={results.seo_score || 87} label="SEO Score" color="#3AAFA9" />
+                    <ScoreRing score={results.qa_score || 91} label="QA Score" color="#E07A5F" />
+                  </div>
+                </div>
+
+                {/* Brief card */}
+                <div style={{ background: "#fff", border: "1px solid #EDE8DF", borderRadius: 16, padding: 22, marginBottom: 16 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#E07A5F", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>📋 Content Brief</div>
+                  <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>{results.blog_title}</div>
+                  <div style={{ fontSize: 14, color: "#5C5549", lineHeight: 1.7 }}>{results.blog_excerpt}</div>
+                  {results.hashtags && (
+                    <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {results.hashtags.map((h, i) => (
+                        <span key={i} style={{ padding: "4px 12px", background: "#FDF0EC", borderRadius: 8, fontSize: 12, fontWeight: 600, color: "#E07A5F" }}>#{h}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Platform content cards */}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 24 }}>
+                  {selectedPlatforms.map((p) => (
+                    <PlatformCard key={p} platform={p} content={results[p]} time={results.optimal_times?.[p]}
+                      status="preview" onPublish={() => {}} />
+                  ))}
+                </div>
+
+                {results.image_prompt && (
+                  <div style={{ background: "#fff", border: "1px solid #EDE8DF", borderRadius: 16, padding: 22, marginBottom: 24 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "#A066FF", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>🎨 Image Prompt (DALL-E)</div>
+                    <div style={{ fontSize: 13, color: "#5C5549", lineHeight: 1.6, padding: "12px 16px", background: "#F9F6FF", borderRadius: 10, fontStyle: "italic" }}>{results.image_prompt}</div>
+                  </div>
+                )}
+
+                <div style={{ display: "flex", gap: 12 }}>
+                  <button onClick={resetWizard} style={{ padding: "14px 28px", borderRadius: 13, border: "1px solid #EDE8DF", background: "#fff", fontSize: 15, fontWeight: 600, cursor: "pointer", color: "#5C5549" }}>🔄 Buat Lagi</button>
+                  <button onClick={addToQueue} style={{
+                    padding: "14px 40px", borderRadius: 13, border: "none", fontSize: 16, fontWeight: 700, cursor: "pointer",
+                    background: "linear-gradient(135deg, #E07A5F, #F2CC8F)", color: "#fff",
+                    boxShadow: "0 4px 20px rgba(224,122,95,0.3)", flex: 1,
+                  }}>
+                    📤 Tambahkan ke Antrian Posting ({selectedPlatforms.length} platform)
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ── Step 5: Done ── */}
+            {step === 5 && (
+              <div style={{ maxWidth: 500, margin: "0 auto", textAlign: "center", paddingTop: 40 }}>
+                <div style={{ fontSize: 64, marginBottom: 16 }}>🎉</div>
+                <h2 style={{ fontSize: 26, fontWeight: 800, marginBottom: 8 }}>Berhasil Dijadwalkan!</h2>
+                <p style={{ fontSize: 15, color: "#8A8070", marginBottom: 32, lineHeight: 1.6 }}>
+                  {selectedPlatforms.length} konten sudah masuk ke antrian posting.<br />Kamu bisa posting langsung atau biarkan sesuai jadwal.
+                </p>
+                <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
+                  <button onClick={resetWizard} style={{ padding: "14px 28px", borderRadius: 13, border: "1px solid #EDE8DF", background: "#fff", fontSize: 15, fontWeight: 600, cursor: "pointer", color: "#5C5549" }}>✨ Buat Konten Lagi</button>
+                  <button onClick={() => setPage("queue")} style={{
+                    padding: "14px 28px", borderRadius: 13, border: "none", fontSize: 15, fontWeight: 700, cursor: "pointer",
+                    background: "linear-gradient(135deg, #E07A5F, #F2CC8F)", color: "#fff",
+                  }}>📤 Lihat Antrian</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ══════════ KALENDER ══════════ */}
+        {page === "calendar" && (
+          <div>
+            <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 6 }}>📅 Kalender Konten</h1>
+            <p style={{ fontSize: 14, color: "#8A8070", marginBottom: 28 }}>Jadwal konten untuk minggu ini.</p>
+            <div style={{ background: "#fff", border: "1px solid #EDE8DF", borderRadius: 18, overflow: "hidden" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "70px 1fr 100px 140px 100px", gap: 0, padding: "14px 24px", background: "#FAF7F2", borderBottom: "1px solid #EDE8DF", fontSize: 12, fontWeight: 700, color: "#A09888", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                <div>Tanggal</div><div>Konten</div><div>Tipe</div><div>Platform</div><div>Status</div>
+              </div>
+              {calendarData.map((item) => (
+                <div key={item.id} style={{ display: "grid", gridTemplateColumns: "70px 1fr 100px 140px 100px", gap: 0, padding: "16px 24px", borderBottom: "1px solid #F5F0E8", alignItems: "center" }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: "#E07A5F" }}>{item.date}</div>
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>{item.title}</div>
+                  <div style={{ fontSize: 12, color: "#8A8070" }}>{item.type}</div>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    {item.platforms.map((p) => { const pl = PLATFORMS.find((x) => x.id === p); return pl ? <span key={p} style={{ width: 26, height: 26, borderRadius: 7, background: pl.bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>{pl.icon}</span> : null; })}
+                  </div>
+                  <span style={{ padding: "4px 12px", borderRadius: 8, fontSize: 12, fontWeight: 600, background: statusColor[item.status]?.bg, color: statusColor[item.status]?.c, textAlign: "center" }}>{statusLabel[item.status]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ══════════ ANTRIAN ══════════ */}
+        {page === "queue" && (
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
+              <div>
+                <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 4 }}>📤 Antrian Posting</h1>
+                <p style={{ fontSize: 14, color: "#8A8070" }}>{queue.filter((q) => q.status === "queued").length} menunggu · {queue.filter((q) => q.status === "published").length} terposting</p>
+              </div>
+              {queue.filter((q) => q.status === "queued").length > 0 && (
+                <button onClick={publishAll} style={{
+                  padding: "12px 24px", borderRadius: 12, border: "none", fontSize: 14, fontWeight: 700, cursor: "pointer",
+                  background: "linear-gradient(135deg, #E07A5F, #F2CC8F)", color: "#fff",
+                  boxShadow: "0 4px 16px rgba(224,122,95,0.25)",
+                }}>🚀 Posting Semua</button>
+              )}
+            </div>
+
+            {queue.length === 0 ? (
+              <div style={{ background: "#fff", border: "1px solid #EDE8DF", borderRadius: 18, padding: "60px 40px", textAlign: "center" }}>
+                <div style={{ fontSize: 48, marginBottom: 16, opacity: 0.4 }}>📭</div>
+                <div style={{ fontSize: 16, fontWeight: 600, color: "#5C5549", marginBottom: 8 }}>Antrian masih kosong</div>
+                <div style={{ fontSize: 14, color: "#A09888", marginBottom: 24 }}>Buat konten dulu, nanti otomatis masuk ke sini.</div>
+                <button onClick={() => { setPage("create"); setStep(1); }} style={{
+                  padding: "12px 28px", borderRadius: 12, border: "none", fontSize: 14, fontWeight: 700, cursor: "pointer",
+                  background: "linear-gradient(135deg, #E07A5F, #F2CC8F)", color: "#fff",
+                }}>✨ Buat Konten Sekarang</button>
+              </div>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                {queue.map((item) => (
+                  <PlatformCard key={item.id} platform={item.platform} content={item.content}
+                    time={item.time} status={item.status}
+                    onPublish={() => publishItem(item.id)} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ══════════ ANALITIK ══════════ */}
+        {page === "analytics" && analyticsData && (
+          <div>
+            <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 6 }}>📊 Analitik Performa</h1>
+            <p style={{ fontSize: 14, color: "#8A8070", marginBottom: 28 }}>Ringkasan performa konten minggu ini.</p>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginBottom: 24 }}>
+              {[
+                { label: "Total Post", value: "47", icon: "📝", color: "#E07A5F" },
+                { label: "Jangkauan", value: "125.4K", icon: "👁️", color: "#3AAFA9" },
+                { label: "Rata-rata Engagement", value: "4.8%", icon: "💬", color: "#F2CC8F" },
+                { label: "Platform Terbaik", value: "Instagram", icon: "🏆", color: "#E1306C" },
+              ].map((s, i) => (
+                <div key={i} style={{ background: "#fff", border: "1px solid #EDE8DF", borderRadius: 16, padding: 20 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                    <span style={{ fontSize: 12, color: "#A09888" }}>{s.label}</span>
+                    <span style={{ fontSize: 20 }}>{s.icon}</span>
+                  </div>
+                  <div style={{ fontSize: 26, fontWeight: 800, color: "#2D2A26" }}>{s.value}</div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+              {/* Weekly chart */}
+              <div style={{ background: "#fff", border: "1px solid #EDE8DF", borderRadius: 18, padding: 24 }}>
+                <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 20 }}>📈 Jangkauan Mingguan</h3>
+                <div style={{ display: "flex", alignItems: "flex-end", gap: 10, height: 180, paddingBottom: 28, position: "relative" }}>
+                  {analyticsData.weekly.map((d, i) => {
+                    const max = Math.max(...analyticsData.weekly.map((w) => w.reach));
+                    const h = (d.reach / max) * 140;
+                    return (
+                      <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+                        <div style={{ fontSize: 11, color: "#8A8070", fontWeight: 600 }}>{(d.reach / 1000).toFixed(1)}k</div>
+                        <div style={{
+                          width: "100%", height: h, borderRadius: "10px 10px 4px 4px",
+                          background: `linear-gradient(180deg, #E07A5F, #F2CC8F)`,
+                          opacity: 0.85, transition: "height 1s ease",
+                        }} />
+                        <div style={{ fontSize: 12, color: "#A09888", fontWeight: 600 }}>{d.day}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Platform breakdown */}
+              <div style={{ background: "#fff", border: "1px solid #EDE8DF", borderRadius: 18, padding: 24 }}>
+                <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 16 }}>🌐 Performa per Platform</h3>
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  {Object.entries(analyticsData.platforms).map(([key, data]) => {
+                    const pl = PLATFORMS.find((x) => x.id === key);
+                    const max = Math.max(...Object.values(analyticsData.platforms).map((d) => d.reach));
+                    return (
+                      <div key={key}>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                            <span style={{ width: 28, height: 28, borderRadius: 8, background: pl?.bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>{pl?.icon}</span>
+                            <span style={{ fontSize: 13, fontWeight: 650 }}>{pl?.name}</span>
+                          </div>
+                          <div style={{ display: "flex", gap: 16, fontSize: 12, color: "#8A8070" }}>
+                            <span>{data.posts} post</span>
+                            <span style={{ fontWeight: 700, color: "#065F46" }}>{data.eng}%</span>
+                            <span>{(data.reach / 1000).toFixed(1)}k</span>
+                          </div>
+                        </div>
+                        <div style={{ height: 8, background: "#F0EAE0", borderRadius: 4, overflow: "hidden" }}>
+                          <div style={{
+                            height: "100%", width: `${(data.reach / max) * 100}%`,
+                            background: pl?.color, borderRadius: 4, transition: "width 1s ease",
+                            opacity: 0.8,
+                          }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <style>{`
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+        @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+        @keyframes slideUp { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+        * { box-sizing: border-box; }
+        input::placeholder { color: #C4BAA8; }
+        button:hover { filter: brightness(1.03); }
+        button:active { transform: scale(0.98); }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #FAF7F2; }
+        ::-webkit-scrollbar-thumb { background: #DDD6CC; border-radius: 3px; }
+      `}</style>
+    </div>
+  );
+}
